@@ -9,6 +9,30 @@ A paired Behavior Pack + Resource Pack for Minecraft Bedrock Edition, with a sol
 - The watcher appears roughly 27 blocks away and uses native zombie-style player targeting, ground navigation, and melee AI. It uses a standard zombie base movement value, so a sprinting player should usually outrun it on open ground. It attacks for 10 health points (5 hearts), is immune to normal damage, makes no entity sounds, and is removed after at most two minutes. Its model is an opaque, pure-black humanoid silhouette: 20 blocks high, 4 blocks wide across the outstretched arms, with a narrow torso and long legs. The event's separate Shepard-tone cue still plays for the selected player.
 - If the target gets within 3.5 blocks, they are teleported between two nearby positions (with block-collision checks) ten times per second for eight seconds.
 
+## The web 0 (dimension)
+
+"The web 0" is a custom dimension (`hollow:the_web_0`) defined in `FirstWorld0_BP/dimensions/the_web_0.json`. It uses a void generator, so the world is built entirely by the add-on.
+
+- **Trigger:** when a watcher reaches the end of its lifetime and despawns, the player is scheduled for transfer 1–3 minutes later (chosen at random).
+- **Stay:** the player is moved into the web and stays for exactly 3 minutes.
+- **Return:** the player is then teleported back to their last Overworld position (location and facing) recorded before the transfer.
+- **Safety:** a player who is already in the web, or has a visit in progress, is never chosen as a watcher target. If a player leaves the web early (for example by dying), the visit ends and nothing is restored.
+- **Persistence:** timers are stored as absolute world ticks on the world and player, so visits survive logouts and restarts.
+
+### Layout
+
+The web is a 7×7 grid of End Stone platforms (2–4 blocks of radius, some 5-block hubs), spaced 20 blocks apart. A randomised spanning tree joins every platform to the origin, and extra bridges add loops. Bridges are 3 blocks wide, and each bridge is split into two segments with at most one block of height change, so the whole web can be walked without jumping gaps. Platforms and bridges are randomly patched with Sculk (rims, patches, and some walkways); the origin platform stays plain End Stone as the arrival point.
+
+The layout is seeded once per world (`hollow:web0_build`), so the same web is rebuilt identically after a restart. The web is built with `fill` commands in tiles, each under its own ticking area, and only marked built when every command succeeds; failed builds retry automatically.
+
+Arrival is at `x=0.5, y=65, z=0.5`. The web has no safety rails or lighting, so it is a void-dimension walk with no floor below the web.
+
+### Files
+
+- `FirstWorld0_BP/scripts/web0_layout.js`: pure layout generator (no game API calls).
+- `FirstWorld0_BP/scripts/web0.js`: build, transfer scheduling, and return logic.
+- `FirstWorld0_BP/dimensions/the_web_0.json`: dimension definition (requires Bedrock 1.26.50 or newer).
+
 ## Figure dimensions and texture
 
 The model uses Bedrock geometry units where 16 model units correspond to one block. Its model spans y=0 to y=320 (20 blocks) and x=-32 to x=32 (4 blocks at the arms). The solid-black 64×64 PNG at `FirstWorld0_RP/textures/entity/figure.png` is the flat opaque texture required by Bedrock's entity renderer; it contains no markings or detail. The model's visibility bounds are expanded so the tall figure should not be culled at ordinary distances.
@@ -22,7 +46,7 @@ Bed distance uses the last 250 known bed positions placed while the add-on is ac
 1. Import `dist/FirstWorld0.mcaddon` into Bedrock (open the file with Minecraft).
 2. In the target world's **Behavior Packs** settings, activate **First world 0 - Behavior**. Its manifest links the resource pack.
 3. In **Resource Packs**, confirm **First world 0 - Resources** is active.
-4. Use a Bedrock build that provides `@minecraft/server` 2.12.0. This project retains the previous pack UUIDs and increments their versions to support updating an existing world.
+4. Use a Bedrock build that provides `@minecraft/server` 2.12.0 and supports custom dimension JSON (1.26.50 or newer). This project retains the previous pack UUIDs and increments their versions to support updating an existing world.
 
 The figure has an ordinary zombie-sized collision/navigation box even though its rendered model is 20 blocks tall; this lets the AI use normal ground paths. Its behavior pack has no ambient, hurt, or death sound components. The built-in damage sensor ignores ordinary damage sources; operator commands such as `/kill` can still forcibly remove it. The two-minute timer is driven by the active world script, so the world must remain loaded for that timer to advance.
 
@@ -30,7 +54,7 @@ Separate pack files are available in `dist/` as `FirstWorld0_BP.mcpack` and `Fir
 
 ## Source layout
 
-- `FirstWorld0_BP/`: script, behavior entity, and manifest.
+- `FirstWorld0_BP/`: scripts (`main.js`, `web0.js`, `web0_layout.js`), behavior entity, dimension definition, and manifest.
 - `FirstWorld0_RP/`: client entity, figure geometry and texture, render controller, sound definition, and OGG.
 - `dist/FirstWorld0.mcaddon`: combined import package.
 - `dist/FirstWorld0_BP.mcpack` / `dist/FirstWorld0_RP.mcpack`: individual import packages.

@@ -1,4 +1,5 @@
 import { system, world } from "@minecraft/server";
+import { initWeb0, onWatcherDespawned, canBeWatcherTarget } from "./web0.js";
 
 const MOD = "first_world_0";
 const ENTITY_ID = "hollow:watcher";
@@ -117,7 +118,9 @@ function chooseTarget() {
   if (players.length === 0) return undefined;
 
   // World time is shared, so the time-of-day bias is applied by the event scheduler.
-  const candidates = players;
+  // Players in The web 0, or already in a web visit, are not eligible.
+  const candidates = players.filter(canBeWatcherTarget);
+  if (candidates.length === 0) return undefined;
   let farthest = -1;
   let top = [];
   for (const player of candidates) {
@@ -211,6 +214,8 @@ function updateEncounters() {
       if (!watcher || !watcher.isValid || !player || !player.isValid || player.dimension.id !== watcher.dimension.id) {
         watcher?.remove();
         encounters.delete(id);
+        // The watcher is gone, so The web 0 schedules a transfer (a no-op if the player is offline).
+        onWatcherDespawned(state.playerId);
         continue;
       }
     } catch {
@@ -221,6 +226,8 @@ function updateEncounters() {
     if (state.age >= ENCOUNTER_TICKS) {
       try { watcher.remove(); } catch { /* already unloaded */ }
       encounters.delete(id);
+      // The watcher has reached the end of its lifetime: The web 0 schedules a transfer.
+      onWatcherDespawned(state.playerId);
       continue;
     }
 
@@ -262,4 +269,5 @@ loadBeds();
 world.afterEvents.playerPlaceBlock.subscribe(registerBed);
 world.afterEvents.playerBreakBlock.subscribe(removeBrokenBed);
 system.runInterval(updateEncounters, ENCOUNTER_UPDATE_TICKS);
+initWeb0();
 scheduleNextEvent();

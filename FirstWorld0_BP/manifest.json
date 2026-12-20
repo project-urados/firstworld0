@@ -2,22 +2,22 @@
   "format_version": 2,
   "header": {
     "name": "First world 0 - Behavior",
-    "description": "First world 0 horror events and its towering black figure.",
+    "description": "First world 0 horror events, its towering black figure, and The web 0 dimension.",
     "uuid": "2a5a25f4-7051-4c4d-945c-936d6c8cc76a",
-    "version": [1, 0, 2],
-    "min_engine_version": [1, 26, 0]
+    "version": [1, 0, 3],
+    "min_engine_version": [1, 26, 50]
   },
   "modules": [
     {
       "type": "data",
       "uuid": "8d959173-e7a0-43f5-90f7-434ecee2b54f",
-      "version": [1, 0, 2]
+      "version": [1, 0, 3]
     },
     {
       "type": "script",
       "language": "javascript",
       "uuid": "a3e70d37-b612-4ff4-80f6-8f50e69a3d20",
-      "version": [1, 0, 2],
+      "version": [1, 0, 3],
       "entry": "scripts/main.js"
     }
   ],

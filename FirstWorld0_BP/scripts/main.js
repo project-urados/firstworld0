@@ -12,6 +12,8 @@ const ENCOUNTER_TICKS = 2 * 60 * TICKS_PER_SECOND;
 const TELEPORT_TICKS = 8 * TICKS_PER_SECOND;
 const ENCOUNTER_UPDATE_TICKS = 2;
 const MAX_KNOWN_BEDS = 250;
+const SPAWN_RADIUS = 27;
+const SPAWN_ATTEMPTS = 8;
 const beds = new Map();
 const encounters = new Map();
 
@@ -166,30 +168,39 @@ function joltPlayer(player, state) {
   return state.teleportTicksLeft > 0;
 }
 
+function spawnWatcher(player) {
+  const dimension = player.dimension;
+  const startAngle = Math.random() * Math.PI * 2;
+  let lastError;
+
+  // A single point can be inside an unloaded chunk, a block, or an invalid vertical
+  // location. Try several points around the player so a transient placement failure
+  // does not cancel the entire encounter (including its audio cue).
+  for (let attempt = 0; attempt < SPAWN_ATTEMPTS; attempt++) {
+    const angle = startAngle + (attempt * Math.PI * 2) / SPAWN_ATTEMPTS;
+    const spawnAt = {
+      x: player.location.x + Math.cos(angle) * SPAWN_RADIUS,
+      y: player.location.y + 1,
+      z: player.location.z + Math.sin(angle) * SPAWN_RADIUS,
+    };
+    try {
+      return dimension.spawnEntity(ENTITY_ID, spawnAt);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  console.warn(`[${MOD}] Watcher spawn failed after ${SPAWN_ATTEMPTS} positions: ${lastError}`);
+  return undefined;
+}
+
 function startEncounter(player) {
-  const angle = Math.random() * Math.PI * 2;
-  const radius = 27;
-  const spawnAt = {
-    x: player.location.x + Math.cos(angle) * radius,
-    y: player.location.y + 1,
-    z: player.location.z + Math.sin(angle) * radius,
-  };
+  const watcher = spawnWatcher(player);
+  if (!watcher) return;
 
-  let watcher;
-  try {
-    watcher = player.dimension.spawnEntity(ENTITY_ID, spawnAt);
-  } catch (error) {
-    console.warn(`[${MOD}] Watcher spawn failed: ${error}`);
-    return;
-  }
-
-  try {
-    player.addEffect("nausea", EVENT_NAUSEA_TICKS, { amplifier: 0, showParticles: false });
-    player.playSound("hollow.shepard", { volume: 0.85, pitch: 1.0 });
-  } catch (error) {
-    console.warn(`[${MOD}] Could not apply the event effect/audio: ${error}`);
-  }
-
+  // Register the encounter immediately after the successful spawn. The watcher and
+  // the player's nausea/audio cue are one event, but a client audio failure must not
+  // cause the server-side watcher lifecycle to be lost.
   encounters.set(watcher.id, {
     playerId: player.id,
     watcherId: watcher.id,
@@ -201,6 +212,13 @@ function startEncounter(player) {
     joltOffset: undefined,
     dimensionId: player.dimension.id,
   });
+
+  try {
+    player.addEffect("nausea", EVENT_NAUSEA_TICKS, { amplifier: 0, showParticles: false });
+    player.playSound("hollow.shepard", { volume: 0.85, pitch: 1.0 });
+  } catch (error) {
+    console.warn(`[${MOD}] Watcher spawned, but the event effect/audio failed: ${error}`);
+  }
 }
 
 function updateEncounters() {
@@ -218,8 +236,12 @@ function updateEncounters() {
         onWatcherDespawned(state.playerId);
         continue;
       }
-    } catch {
+    } catch (error) {
       encounters.delete(id);
+      // Treat an invalid/unloaded watcher like the normal lifetime cleanup so the
+      // post-encounter web visit is not silently skipped.
+      onWatcherDespawned(state.playerId);
+      console.warn(`[${MOD}] Watcher lifecycle check failed; encounter closed: ${error}`);
       continue;
     }
 

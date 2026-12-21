@@ -217,6 +217,34 @@ function joltPlayer(player, state) {
   return state.teleportTicksLeft > 0;
 }
 
+function isOpenSpawnBlock(block) {
+  if (!block) return false;
+  return block.typeId === "minecraft:air" || block.typeId === "minecraft:cave_air" || block.typeId === "minecraft:void_air";
+}
+
+function findSpawnLocation(player, angle) {
+  const dimension = player.dimension;
+  const x = Math.floor(player.location.x + Math.cos(angle) * SPAWN_RADIUS);
+  const z = Math.floor(player.location.z + Math.sin(angle) * SPAWN_RADIUS);
+  const playerY = Math.floor(player.location.y);
+
+  // Search around the player's height for a real two-block air column. The old
+  // playerY + 1 placement could land inside a wall, underground, or in mid-air.
+  for (let y = playerY + 4; y >= playerY - 8; y--) {
+    try {
+      const feet = dimension.getBlock({ x, y, z });
+      const head = dimension.getBlock({ x, y: y + 1, z });
+      const floor = dimension.getBlock({ x, y: y - 1, z });
+      if (!isOpenSpawnBlock(feet) || !isOpenSpawnBlock(head) || !floor || isOpenSpawnBlock(floor)) continue;
+      if (floor.typeId === "minecraft:water" || floor.typeId === "minecraft:lava") continue;
+      return { x: x + 0.5, y, z: z + 0.5 };
+    } catch {
+      // Try another height or angle if this candidate chunk is not readable.
+    }
+  }
+  return undefined;
+}
+
 function spawnEntityAroundPlayer(player, entityId) {
   const dimension = player.dimension;
   const startAngle = Math.random() * Math.PI * 2;
@@ -226,11 +254,8 @@ function spawnEntityAroundPlayer(player, entityId) {
   // location. Try several points around the player before cancelling the event.
   for (let attempt = 0; attempt < SPAWN_ATTEMPTS; attempt++) {
     const angle = startAngle + (attempt * Math.PI * 2) / SPAWN_ATTEMPTS;
-    const spawnAt = {
-      x: player.location.x + Math.cos(angle) * SPAWN_RADIUS,
-      y: player.location.y + 1,
-      z: player.location.z + Math.sin(angle) * SPAWN_RADIUS,
-    };
+    const spawnAt = findSpawnLocation(player, angle);
+    if (!spawnAt) continue;
     try {
       return dimension.spawnEntity(entityId, spawnAt);
     } catch (error) {
@@ -248,7 +273,7 @@ function spawnWatcher(player) {
 
 function startEncounter(player) {
   const watcher = spawnWatcher(player);
-  if (!watcher) return;
+  if (!watcher) return false;
 
   // Register the encounter immediately after the successful spawn. The watcher and
   // the player's nausea/audio cue are one event, but a client audio failure must not
@@ -265,12 +290,37 @@ function startEncounter(player) {
     dimensionId: player.dimension.id,
   });
 
+  // Do not depend solely on the maintenance interval to end this encounter. A
+  // spawn-relative timeout guarantees the web handoff even if the entity unloads.
+  const state = encounters.get(watcher.id);
+  system.runTimeout(() => {
+    if (encounters.get(watcher.id) === state) endEncounter(watcher.id, state, "120-second timeout");
+  }, ENCOUNTER_TICKS);
+
   try {
     player.addEffect("nausea", EVENT_NAUSEA_TICKS, { amplifier: 0, showParticles: false });
     player.playSound("hollow.shepard", { volume: 0.85, pitch: 1.0 });
   } catch (error) {
     console.warn(`[${MOD}] Watcher spawned, but the event effect/audio failed: ${error}`);
   }
+  return true;
+}
+
+function retryEncounter(player, attempt = 1) {
+  if (!isValidPlayer(player) || !canBeWatcherTarget(player)) return;
+  if (startEncounter(player)) return;
+  if (attempt >= 12) {
+    console.warn(`[${MOD}] Watcher spawn was still unavailable after ${attempt} retries.`);
+    return;
+  }
+  system.runTimeout(() => retryEncounter(player, attempt + 1), 5 * TICKS_PER_SECOND);
+}
+
+function endEncounter(id, state, reason) {
+  try { world.getEntity(state.watcherId)?.remove(); } catch { /* already gone */ }
+  encounters.delete(id);
+  onWatcherDespawned(state.playerId);
+  if (reason) console.warn(`[${MOD}] Watcher ${id} ended: ${reason}`);
 }
 
 function stopHunterAudio(player) {
@@ -382,26 +432,17 @@ function updateEncounters() {
       watcher = world.getEntity(state.watcherId);
       player = world.getAllPlayers().find((p) => p.id === state.playerId);
       if (!watcher || !watcher.isValid || !player || !player.isValid || player.dimension.id !== watcher.dimension.id) {
-        watcher?.remove();
-        encounters.delete(id);
-        // The watcher is gone, so The web 0 schedules a transfer (a no-op if the player is offline).
-        onWatcherDespawned(state.playerId);
+        endEncounter(id, state, "watcher or player became unavailable");
         continue;
       }
     } catch (error) {
-      encounters.delete(id);
-      // Treat an invalid/unloaded watcher like the normal lifetime cleanup so the
-      // post-encounter web visit is not silently skipped.
-      onWatcherDespawned(state.playerId);
+      endEncounter(id, state, `lifecycle check failed: ${error}`);
       console.warn(`[${MOD}] Watcher lifecycle check failed; encounter closed: ${error}`);
       continue;
     }
 
     if (state.age >= ENCOUNTER_TICKS) {
-      try { watcher.remove(); } catch { /* already unloaded */ }
-      encounters.delete(id);
-      // The watcher has reached the end of its lifetime: The web 0 schedules a transfer.
-      onWatcherDespawned(state.playerId);
+      endEncounter(id, state, "120-second timeout");
       continue;
     }
 
@@ -434,7 +475,7 @@ function scheduleNextEvent() {
   system.runTimeout(() => {
     const target = chooseTarget();
     // Keep occasional daytime scares, but favor night as requested.
-    if (target && (isNight() || Math.random() < 0.25)) startEncounter(target);
+    if (target && (isNight() || Math.random() < 0.25)) retryEncounter(target);
     scheduleNextEvent();
   }, delay);
 }

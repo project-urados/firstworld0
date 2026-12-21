@@ -29,6 +29,7 @@ const TILE_MARGIN = 32;       // extra loaded blocks around each tile (two chunk
 
 const BUILD_PROPERTY = "hollow:web0_build";   // world: { seed, built }
 const VISIT_PROPERTY = "hollow:web0_visit";   // player: pending / in_web state
+const TRANSFER_QUEUE_PROPERTY = "hollow:web0_transfer_queue"; // world: [{ playerId, transferAt }]
 const BUILD_TICKING_AREA = "hollow_web0_build";
 const ARRIVAL_TICKING_AREA = "hollow_web0_arrival";
 
@@ -205,9 +206,50 @@ function readVisit(player) {
 function writeVisit(player, visit) {
   try {
     player.setDynamicProperty(VISIT_PROPERTY, visit ? JSON.stringify(visit) : undefined);
+    return true;
   } catch (error) {
     console.warn(`[${MOD}] Could not save web visit state: ${error}`);
+    return false;
   }
+}
+
+function readTransferQueue() {
+  try {
+    const raw = world.getDynamicProperty(TRANSFER_QUEUE_PROPERTY);
+    if (typeof raw !== "string") return [];
+    const queue = JSON.parse(raw);
+    if (!Array.isArray(queue)) return [];
+    return queue.filter((item) => item && typeof item.playerId === "string" && Number.isFinite(item.transferAt));
+  } catch {
+    return [];
+  }
+}
+
+function writeTransferQueue(queue) {
+  try {
+    world.setDynamicProperty(TRANSFER_QUEUE_PROPERTY, JSON.stringify(queue));
+    return true;
+  } catch (error) {
+    console.warn(`[${MOD}] Could not save Web-0 transfer queue: ${error}`);
+    return false;
+  }
+}
+
+function queueTransfer(playerId, transferAt) {
+  const queue = readTransferQueue().filter((item) => item.playerId !== playerId);
+  queue.push({ playerId, transferAt });
+  writeTransferQueue(queue);
+}
+
+function claimQueuedTransfer(player) {
+  const queue = readTransferQueue();
+  const queued = queue.find((item) => item.playerId === player.id);
+  if (!queued) return;
+
+  const visit = readVisit(player);
+  let claimed = Boolean(visit);
+  if (!visit) claimed = writeVisit(player, { phase: "pending", transferAt: queued.transferAt });
+  if (claimed) writeTransferQueue(queue.filter((item) => item.playerId !== player.id));
 }
 
 // Players already in the web, or with a visit in progress, are not new watcher
@@ -226,11 +268,17 @@ export function canBeWatcherTarget(player) {
 // unloads while the watcher is still alive.
 export function onWatcherDespawned(playerId) {
   const player = findPlayer(playerId);
+  const transferAt = nowTicks() + randomTransferDelay();
+  // Persist first so a callback that runs while the player is between ticks,
+  // logging out, or temporarily unavailable cannot lose the Web-0 handoff.
+  queueTransfer(playerId, transferAt);
   if (!player) return;
 
   // A visit that is already scheduled or running keeps its existing timer.
   if (readVisit(player)) return;
-  writeVisit(player, { phase: "pending", transferAt: nowTicks() + randomTransferDelay() });
+  if (writeVisit(player, { phase: "pending", transferAt })) {
+    writeTransferQueue(readTransferQueue().filter((item) => item.playerId !== playerId));
+  }
 }
 
 const arrivalPending = new Set(); // player ids with a teleport in progress
@@ -333,6 +381,7 @@ function tickVisits() {
       });
     }
 
+    claimQueuedTransfer(player);
     const visit = readVisit(player);
     if (!visit) continue;
 

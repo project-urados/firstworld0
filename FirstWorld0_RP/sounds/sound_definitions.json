@@ -9,6 +9,15 @@
           "volume": 0.85
         }
       ]
+    },
+    "hollow.hunter": {
+      "category": "ambient",
+      "sounds": [
+        {
+          "name": "sounds/hollow/shepard",
+          "volume": 1.0
+        }
+      ]
     }
   }
 }

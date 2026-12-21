@@ -8,6 +8,8 @@ A paired Behavior Pack + Resource Pack for Minecraft Bedrock Edition, with a sol
 - The event targets the online player farthest from a bed known to the add-on, applies nausea for 25 seconds, and plays a 25-second Shepard-tone sound only for that player.
 - The watcher appears roughly 27 blocks away and uses native zombie-style player targeting, ground navigation, and melee AI. It uses a standard zombie base movement value, so a sprinting player should usually outrun it on open ground. It attacks for 10 health points (5 hearts), is immune to normal damage, makes no entity sounds, and is removed after at most two minutes. Its model is an opaque, pure-black humanoid silhouette: 20 blocks high, 4 blocks wide across the outstretched arms, with a narrow torso and long legs. The event's separate Shepard-tone cue still plays for the selected player.
 - If the target gets within 3.5 blocks, they are teleported between two nearby positions (with block-collision checks) ten times per second for eight seconds.
+- A separate smaller hunter event rolls on its own 5–25 minute timer. It can target a player only inside The web 0 or within 4 blocks of a block with total light level 7 or lower. The hunter uses native pursuit and block breaking, has 1,000 health so ordinary damage is possible but rarely decisive, and plays the hunter audio while alive.
+- The hunter is forcibly removed at exactly 1 minute 5 seconds, when its player dies, or if it otherwise disappears; its audio is explicitly stopped during every cleanup path.
 
 ## The web 0 (dimension)
 
@@ -31,6 +33,7 @@ Arrival is at `x=0.5, y=65, z=0.5`. The web has no safety rails or lighting, so 
 
 - `FirstWorld0_BP/scripts/web0_layout.js`: pure layout generator (no game API calls).
 - `FirstWorld0_BP/scripts/web0.js`: build, transfer scheduling, and return logic.
+- `FirstWorld0_BP/entities/hunter.json`: smaller, damageable, block-breaking hunter entity.
 - `FirstWorld0_BP/dimensions/the_web_0.json`: dimension definition (requires Bedrock 1.26.50 or newer).
 
 ## Figure dimensions and texture
@@ -48,7 +51,7 @@ Bed distance uses the last 250 known bed positions placed while the add-on is ac
 3. In **Resource Packs**, confirm **First world 0 - Resources** is active.
 4. Use a Bedrock build that provides `@minecraft/server` 2.12.0 and supports custom dimension JSON (1.26.50 or newer). This project retains the previous pack UUIDs and increments their versions to support updating an existing world.
 
-The figure has an ordinary zombie-sized collision/navigation box even though its rendered model is 20 blocks tall; this lets the AI use normal ground paths. Its behavior pack has no ambient, hurt, or death sound components. The built-in damage sensor ignores ordinary damage sources; operator commands such as `/kill` can still forcibly remove it. The two-minute timer is driven by the active world script, so the world must remain loaded for that timer to advance.
+The figure has an ordinary zombie-sized collision/navigation box even though its rendered model is 20 blocks tall; this lets the AI use normal ground paths. The smaller hunter uses a 1,000-health pool, remains damageable, and has the `minecraft:break_blocks` component. Neither entity has ambient, hurt, or death sound components; the hunter audio is controlled by the script so it can be stopped exactly when the hunter is removed. The built-in damage sensor ignores ordinary damage sources; operator commands such as `/kill` can still forcibly remove it. The two-minute timer is driven by the active world script, so the world must remain loaded for that timer to advance.
 
 Separate pack files are available in `dist/` as `FirstWorld0_BP.mcpack` and `FirstWorld0_RP.mcpack` if combined import is not convenient.
 

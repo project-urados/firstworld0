@@ -3,12 +3,19 @@ import { initWeb0, onWatcherDespawned, canBeWatcherTarget } from "./web0.js";
 
 const MOD = "first_world_0";
 const ENTITY_ID = "hollow:watcher";
+const HUNTER_ENTITY_ID = "hollow:hunter";
+const WEB_ID = "hollow:the_web_0";
+const HUNTER_SOUND_ID = "hollow.hunter";
 const BED_PROPERTY = "hollow:known_beds";
 const TICKS_PER_SECOND = 20;
 const EVENT_MIN_TICKS = 5 * 60 * TICKS_PER_SECOND;
 const EVENT_MAX_TICKS = 25 * 60 * TICKS_PER_SECOND;
 const EVENT_NAUSEA_TICKS = 25 * TICKS_PER_SECOND;
 const ENCOUNTER_TICKS = 2 * 60 * TICKS_PER_SECOND;
+const HUNTER_LIFETIME_TICKS = 65 * TICKS_PER_SECOND;
+const HUNTER_AUDIO_REFRESH_TICKS = 20 * TICKS_PER_SECOND;
+const HUNTER_LIGHT_THRESHOLD = 7;
+const HUNTER_LIGHT_RADIUS = 4;
 const TELEPORT_TICKS = 8 * TICKS_PER_SECOND;
 const ENCOUNTER_UPDATE_TICKS = 2;
 const MAX_KNOWN_BEDS = 250;
@@ -16,6 +23,7 @@ const SPAWN_RADIUS = 27;
 const SPAWN_ATTEMPTS = 8;
 const beds = new Map();
 const encounters = new Map();
+const hunters = new Map();
 
 function isBedId(typeId) {
   return typeId === "minecraft:bed" || /_bed$/.test(typeId);
@@ -113,10 +121,12 @@ function isNight() {
   return time >= 13000 && time < 23000;
 }
 
+function isValidPlayer(player) {
+  try { return player.isValid; } catch { return false; }
+}
+
 function chooseTarget() {
-  const players = world.getAllPlayers().filter((p) => {
-    try { return p.isValid; } catch { return false; }
-  });
+  const players = world.getAllPlayers().filter(isValidPlayer);
   if (players.length === 0) return undefined;
 
   // World time is shared, so the time-of-day bias is applied by the event scheduler.
@@ -135,6 +145,45 @@ function chooseTarget() {
     }
   }
   return top[Math.floor(Math.random() * top.length)];
+}
+
+function isNearLowLight(player) {
+  const base = player.location;
+  const dimension = player.dimension;
+  const center = {
+    x: Math.floor(base.x),
+    y: Math.floor(base.y),
+    z: Math.floor(base.z),
+  };
+
+  // Check the player's block and a small nearby volume. This treats a dark pocket,
+  // tunnel entrance, or unlit room as a low-light area without scanning the world.
+  for (let x = center.x - HUNTER_LIGHT_RADIUS; x <= center.x + HUNTER_LIGHT_RADIUS; x++) {
+    for (let z = center.z - HUNTER_LIGHT_RADIUS; z <= center.z + HUNTER_LIGHT_RADIUS; z++) {
+      for (let y = center.y - 1; y <= center.y + 1; y++) {
+        try {
+          if (dimension.getBlock({ x, y, z })?.getLightLevel() <= HUNTER_LIGHT_THRESHOLD) return true;
+        } catch {
+          // Unloaded/out-of-bounds blocks do not qualify as evidence of darkness.
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function canBeHunterTarget(player) {
+  if (hunters.has(player.id)) return false;
+  try {
+    return player.dimension.id === WEB_ID || isNearLowLight(player);
+  } catch {
+    return false;
+  }
+}
+
+function chooseHunterTarget() {
+  const candidates = world.getAllPlayers().filter((player) => isValidPlayer(player) && canBeHunterTarget(player));
+  return candidates.length === 0 ? undefined : candidates[Math.floor(Math.random() * candidates.length)];
 }
 
 function startTeleportJolt(player, state) {
@@ -168,14 +217,13 @@ function joltPlayer(player, state) {
   return state.teleportTicksLeft > 0;
 }
 
-function spawnWatcher(player) {
+function spawnEntityAroundPlayer(player, entityId) {
   const dimension = player.dimension;
   const startAngle = Math.random() * Math.PI * 2;
   let lastError;
 
   // A single point can be inside an unloaded chunk, a block, or an invalid vertical
-  // location. Try several points around the player so a transient placement failure
-  // does not cancel the entire encounter (including its audio cue).
+  // location. Try several points around the player before cancelling the event.
   for (let attempt = 0; attempt < SPAWN_ATTEMPTS; attempt++) {
     const angle = startAngle + (attempt * Math.PI * 2) / SPAWN_ATTEMPTS;
     const spawnAt = {
@@ -184,14 +232,18 @@ function spawnWatcher(player) {
       z: player.location.z + Math.sin(angle) * SPAWN_RADIUS,
     };
     try {
-      return dimension.spawnEntity(ENTITY_ID, spawnAt);
+      return dimension.spawnEntity(entityId, spawnAt);
     } catch (error) {
       lastError = error;
     }
   }
 
-  console.warn(`[${MOD}] Watcher spawn failed after ${SPAWN_ATTEMPTS} positions: ${lastError}`);
+  console.warn(`[${MOD}] ${entityId} spawn failed after ${SPAWN_ATTEMPTS} positions: ${lastError}`);
   return undefined;
+}
+
+function spawnWatcher(player) {
+  return spawnEntityAroundPlayer(player, ENTITY_ID);
 }
 
 function startEncounter(player) {
@@ -219,6 +271,106 @@ function startEncounter(player) {
   } catch (error) {
     console.warn(`[${MOD}] Watcher spawned, but the event effect/audio failed: ${error}`);
   }
+}
+
+function stopHunterAudio(player) {
+  if (!player) return;
+  try {
+    player.runCommand(`stopsound @s ${HUNTER_SOUND_ID}`);
+  } catch (error) {
+    console.warn(`[${MOD}] Could not stop hunter audio for ${player.name}: ${error}`);
+  }
+}
+
+function endHunter(id, state, reason, fallbackPlayer) {
+  let hunter;
+  let player;
+  try { hunter = world.getEntity(state.hunterId); } catch { /* already gone */ }
+  try { player = world.getAllPlayers().find((candidate) => candidate.id === state.playerId); } catch { /* player unavailable */ }
+  player ??= fallbackPlayer;
+
+  try { hunter?.remove(); } catch { /* already removed */ }
+  stopHunterAudio(player);
+  hunters.delete(id);
+  if (reason) console.warn(`[${MOD}] Hunter ${id} ended: ${reason}`);
+}
+
+function startHunter(player) {
+  const hunter = spawnEntityAroundPlayer(player, HUNTER_ENTITY_ID);
+  if (!hunter) return;
+
+  const state = {
+    playerId: player.id,
+    hunterId: hunter.id,
+    age: 0,
+    audioAge: HUNTER_AUDIO_REFRESH_TICKS,
+  };
+  hunters.set(hunter.id, state);
+
+  // Schedule the lifetime from the successful spawn rather than from the next
+  // maintenance interval, so the hunter's 1:05 timeout is not extended by up to
+  // one interval tick.
+  system.runTimeout(() => {
+    if (hunters.get(hunter.id) === state) endHunter(hunter.id, state, "65-second timeout");
+  }, HUNTER_LIFETIME_TICKS);
+
+  try {
+    player.playSound(HUNTER_SOUND_ID, { volume: 1.0, pitch: 1.0 });
+  } catch (error) {
+    console.warn(`[${MOD}] Hunter spawned, but its audio could not start: ${error}`);
+  }
+}
+
+function updateHunters() {
+  for (const [id, state] of hunters) {
+    state.age += ENCOUNTER_UPDATE_TICKS;
+    state.audioAge += ENCOUNTER_UPDATE_TICKS;
+
+    let hunter;
+    let player;
+    try {
+      hunter = world.getEntity(state.hunterId);
+      player = world.getAllPlayers().find((candidate) => candidate.id === state.playerId);
+    } catch (error) {
+      endHunter(id, state, `lifecycle check failed: ${error}`);
+      continue;
+    }
+
+    if (!hunter || !hunter.isValid) {
+      endHunter(id, state, "entity despawned or died");
+      continue;
+    }
+    if (!player || !player.isValid) {
+      endHunter(id, state, "player is no longer present");
+      continue;
+    }
+    if (state.age >= HUNTER_LIFETIME_TICKS) {
+      endHunter(id, state, "65-second timeout");
+      continue;
+    }
+
+    // The sound is deliberately refreshed while the hunter is alive. It is stopped
+    // only by endHunter(), including timeout, death, or an external entity removal.
+    if (state.audioAge >= HUNTER_AUDIO_REFRESH_TICKS) {
+      state.audioAge = 0;
+      try { player.playSound(HUNTER_SOUND_ID, { volume: 1.0, pitch: 1.0 }); } catch { /* player audio unavailable */ }
+    }
+  }
+}
+
+function endHuntersForPlayer(playerId, reason, fallbackPlayer) {
+  for (const [id, state] of hunters) {
+    if (state.playerId === playerId) endHunter(id, state, reason, fallbackPlayer);
+  }
+}
+
+function scheduleNextHunterEvent() {
+  const delay = Math.floor(EVENT_MIN_TICKS + Math.random() * (EVENT_MAX_TICKS - EVENT_MIN_TICKS + 1));
+  system.runTimeout(() => {
+    const target = chooseHunterTarget();
+    if (target) startHunter(target);
+    scheduleNextHunterEvent();
+  }, delay);
 }
 
 function updateEncounters() {
@@ -290,6 +442,13 @@ function scheduleNextEvent() {
 loadBeds();
 world.afterEvents.playerPlaceBlock.subscribe(registerBed);
 world.afterEvents.playerBreakBlock.subscribe(removeBrokenBed);
+world.afterEvents.entityDie.subscribe((event) => {
+  if (event.deadEntity?.typeId === "minecraft:player") {
+    endHuntersForPlayer(event.deadEntity.id, "player died", event.deadEntity);
+  }
+});
 system.runInterval(updateEncounters, ENCOUNTER_UPDATE_TICKS);
+system.runInterval(updateHunters, ENCOUNTER_UPDATE_TICKS);
 initWeb0();
 scheduleNextEvent();
+scheduleNextHunterEvent();

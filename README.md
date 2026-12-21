@@ -62,7 +62,7 @@ Separate pack files are available in `dist/` as `FirstWorld0_BP.mcpack` and `Fir
 
 ## GitHub packaging
 
-The **Package Minecraft Add-on** GitHub Actions workflow builds on pushes to any branch, pull requests, and manual runs. Each run uploads a validated `FirstWorld0.mcaddon` as the `FirstWorld0-mcaddon` artifact (kept for 30 days). Download it from the workflow run's **Artifacts** section in the repository's **Actions** tab. To build locally, run `python3 scripts/package_mcaddon.py`; it writes the combined file and individual `.mcpack` files to `dist/`.
+The **Package Minecraft Add-on** GitHub Actions workflow builds on pushes to any branch, pull requests, and manual runs. Pushes and manual runs commit updated `FirstWorld0.mcaddon`, `FirstWorld0_BP.mcpack`, and `FirstWorld0_RP.mcpack` files into `dist/`; pull requests only upload the validated `.mcaddon` as a `FirstWorld0-mcaddon` artifact (kept for 30 days). To build locally, run `python3 scripts/package_mcaddon.py`; it writes all three package files to `dist/`.
 
 ## Source layout
 

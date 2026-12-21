@@ -15,6 +15,14 @@ PACKS = {
     "FirstWorld0_BP": ROOT / "FirstWorld0_BP",
     "FirstWorld0_RP": ROOT / "FirstWorld0_RP",
 }
+FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+
+
+def write_stable_file(archive: zipfile.ZipFile, path: Path, archive_name: str) -> None:
+    info = zipfile.ZipInfo(archive_name, date_time=FIXED_ZIP_TIME)
+    info.compress_type = archive.compression
+    info.external_attr = 0o100644 << 16
+    archive.writestr(info, path.read_bytes())
 
 
 def validate_manifest(pack_name: str, pack_dir: Path) -> None:
@@ -37,7 +45,7 @@ def add_pack_files(archive: zipfile.ZipFile, pack_dir: Path) -> None:
         relative = path.relative_to(pack_dir)
         if any(part.startswith(".") or part == "__MACOSX" for part in relative.parts):
             continue
-        archive.write(path, relative.as_posix())
+        write_stable_file(archive, path, relative.as_posix())
 
 
 def check_zip(path: Path) -> None:
@@ -65,7 +73,7 @@ def package(output_dir: Path) -> Path:
     mcaddon_path = output_dir / "FirstWorld0.mcaddon"
     with zipfile.ZipFile(mcaddon_path, "w", compression=zipfile.ZIP_STORED) as addon:
         for name, path in pack_files.items():
-            addon.write(path, path.name)
+            write_stable_file(addon, path, path.name)
 
     with zipfile.ZipFile(mcaddon_path) as addon:
         expected = {"FirstWorld0_BP.mcpack", "FirstWorld0_RP.mcpack"}

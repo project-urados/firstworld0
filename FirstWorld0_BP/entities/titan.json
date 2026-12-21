@@ -17,7 +17,7 @@
         "max": 1000
       },
       "minecraft:attack": {
-        "damage": 6
+        "damage": 10
       },
       "minecraft:damage_sensor": {
         "triggers": [

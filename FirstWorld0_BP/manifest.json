@@ -2,12 +2,12 @@
   "format_version": 2,
   "header": {
     "name": "First world 0 - Behavior",
-    "description": "First world 0 horror events, its towering black figure, and The web 0 dimension.",
+    "description": "First world 0 horror events, Titan, and The web 0 dimension.",
     "uuid": "2a5a25f4-7051-4c4d-945c-936d6c8cc76a",
     "version": [
       1,
       0,
-      6
+      7
     ],
     "min_engine_version": [
       1,
@@ -22,7 +22,7 @@
       "version": [
         1,
         0,
-        6
+        7
       ]
     },
     {
@@ -32,7 +32,7 @@
       "version": [
         1,
         0,
-        6
+        7
       ],
       "entry": "scripts/main.js"
     }
@@ -43,7 +43,7 @@
       "version": [
         1,
         0,
-        4
+        5
       ]
     },
     {

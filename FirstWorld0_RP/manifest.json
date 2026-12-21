@@ -2,12 +2,12 @@
   "format_version": 2,
   "header": {
     "name": "First world 0 - Resources",
-    "description": "The black First world 0 figure and Shepard-tone event sound.",
+    "description": "Black figure and Titan models with Shepard, Hunter, and Titan audio.",
     "uuid": "7cd498fb-e627-4a06-a8f7-2f69cb378dca",
     "version": [
       1,
       0,
-      4
+      5
     ],
     "min_engine_version": [
       1,
@@ -22,7 +22,7 @@
       "version": [
         1,
         0,
-        4
+        5
       ]
     }
   ]

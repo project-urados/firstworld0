@@ -1,5 +1,6 @@
 import { system, world } from "@minecraft/server";
 import { initWeb0, onWatcherDespawned, canBeWatcherTarget } from "./web0.js";
+import { initTitan } from "./titan.js";
 
 const MOD = "first_world_0";
 const ENTITY_ID = "hollow:watcher";
@@ -491,5 +492,6 @@ world.afterEvents.entityDie.subscribe((event) => {
 system.runInterval(updateEncounters, ENCOUNTER_UPDATE_TICKS);
 system.runInterval(updateHunters, ENCOUNTER_UPDATE_TICKS);
 initWeb0();
+initTitan();
 scheduleNextEvent();
 scheduleNextHunterEvent();

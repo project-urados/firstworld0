@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "hollow:titan",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/figure"
+      },
+      "geometry": {
+        "default": "geometry.first_world_0_titan"
+      },
+      "render_controllers": [
+        "controller.render.first_world_0_figure"
+      ]
+    }
+  }
+}

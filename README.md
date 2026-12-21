@@ -10,6 +10,8 @@ A paired Behavior Pack + Resource Pack for Minecraft Bedrock Edition, with a sol
 - If the target gets within 3.5 blocks, they are teleported between two nearby positions (with block-collision checks) ten times per second for eight seconds.
 - A separate smaller hunter event rolls on its own 5–25 minute timer. It can target a player only inside The web 0 or within 4 blocks of a block with total light level 7 or lower. The hunter uses native pursuit and block breaking, has 1,000 health so ordinary damage is possible but rarely decisive, and plays the hunter audio while alive.
 - The hunter is forcibly removed at exactly 1 minute 5 seconds, when its player dies, or if it otherwise disappears; its audio is explicitly stopped during every cleanup path.
+- Each naturally spawned or born vanilla mob has a 1-in-20 chance of secretly becoming a fake. It keeps its original vanilla appearance, but turns to stare at the nearest player and deals 2 damage to each player within 10 blocks once per second. Entering that radius triggers Titan once for that decoy.
+- Titan appears about 6 blocks from the triggering player as a solid-black box, 15 blocks tall and 7 blocks wide/deep. It pursues players within 256 blocks using ground navigation, door opening, and jumps configured for roughly two-block obstacles. Its behavior movement value is 0.156 (20% above the 0.13 sprint reference), it plays the supplied `titan.ogg` at spawn and again at despawn, and gives the triggering player's camera a mild 30-second shake. It ignores ordinary damage. A spawn-relative timer removes it after 30 seconds without checking player distance; the expiry is also stored on the entity so a Titan loaded back in after its expiry is removed.
 
 ## The web 0 (dimension)
 
@@ -34,6 +36,9 @@ Arrival is at `x=0.5, y=65, z=0.5`. The web has no safety rails or lighting, so 
 - `FirstWorld0_BP/scripts/web0_layout.js`: pure layout generator (no game API calls).
 - `FirstWorld0_BP/scripts/web0.js`: build, transfer scheduling, and return logic.
 - `FirstWorld0_BP/entities/hunter.json`: smaller, damageable, block-breaking hunter entity.
+- `FirstWorld0_BP/entities/titan.json` and `FirstWorld0_BP/scripts/titan.js`: Titan and the rare fake-mob trigger/lifecycle.
+- `FirstWorld0_RP/entity/titan.entity.json` and `FirstWorld0_RP/models/entity/titan.geo.json`: Titan's black-box render model.
+- `FirstWorld0_RP/sounds/hollow/titan.ogg`: sound provided for Titan's spawn and despawn cues.
 - `FirstWorld0_BP/dimensions/the_web_0.json`: dimension definition (requires Bedrock 1.26.50 or newer).
 
 ## Figure dimensions and texture
@@ -49,7 +54,7 @@ Bed distance uses the last 250 known bed positions placed while the add-on is ac
 1. Import `dist/FirstWorld0.mcaddon` into Bedrock (open the file with Minecraft).
 2. In the target world's **Behavior Packs** settings, activate **First world 0 - Behavior**. Its manifest links the resource pack.
 3. In **Resource Packs**, confirm **First world 0 - Resources** is active.
-4. Use a Bedrock build that provides `@minecraft/server` 2.12.0 and supports custom dimension JSON (1.26.50 or newer). This project retains the previous pack UUIDs and increments their versions to support updating an existing world.
+4. Use a Bedrock build that provides `@minecraft/server` 2.12.0 and supports custom dimension JSON (1.26.50 or newer). This project retains the previous pack UUIDs and increments their versions to support updating an existing world. Camera shake also requires the player's **Allow Camera Shake** setting to be enabled.
 
 The figure has an ordinary zombie-sized collision/navigation box even though its rendered model is 20 blocks tall; this lets the AI use normal ground paths. The smaller hunter uses a 1,000-health pool, remains damageable, and has the `minecraft:break_blocks` component. Neither entity has ambient, hurt, or death sound components; the hunter audio is controlled by the script so it can be stopped exactly when the hunter is removed. The built-in damage sensor ignores ordinary damage sources; operator commands such as `/kill` can still forcibly remove it. The two-minute timer is driven by the active world script, so the world must remain loaded for that timer to advance.
 
@@ -57,8 +62,8 @@ Separate pack files are available in `dist/` as `FirstWorld0_BP.mcpack` and `Fir
 
 ## Source layout
 
-- `FirstWorld0_BP/`: scripts (`main.js`, `web0.js`, `web0_layout.js`), behavior entity, dimension definition, and manifest.
-- `FirstWorld0_RP/`: client entity, figure geometry and texture, render controller, sound definition, and OGG.
+- `FirstWorld0_BP/`: scripts (`main.js`, `titan.js`, `web0.js`, `web0_layout.js`), behavior entities, dimension definition, and manifest.
+- `FirstWorld0_RP/`: client entities, figure and Titan geometry, black texture, render controller, sound definitions, and OGGs.
 - `dist/FirstWorld0.mcaddon`: combined import package.
 - `dist/FirstWorld0_BP.mcpack` / `dist/FirstWorld0_RP.mcpack`: individual import packages.
 - `FirstWorld0_source.zip`: source-only project archive.

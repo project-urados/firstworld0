@@ -18,6 +18,15 @@
           "volume": 1.0
         }
       ]
+    },
+    "hollow.titan": {
+      "category": "ambient",
+      "sounds": [
+        {
+          "name": "sounds/hollow/titan",
+          "volume": 1.0
+        }
+      ]
     }
   }
 }

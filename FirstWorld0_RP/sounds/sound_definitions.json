@@ -24,7 +24,8 @@
       "sounds": [
         {
           "name": "sounds/hollow/titan",
-          "volume": 1.0
+          "volume": 1.0,
+          "stream": true
         }
       ]
     }

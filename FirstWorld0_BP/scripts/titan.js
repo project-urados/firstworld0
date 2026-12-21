@@ -1,4 +1,4 @@
-import { EntityDamageCause, EntityInitializationCause, system, world } from "@minecraft/server";
+import { CameraShakeType, EntityDamageCause, EntityInitializationCause, system, world } from "@minecraft/server";
 
 const MOD = "first_world_0";
 const TITAN_ENTITY_ID = "hollow:titan";
@@ -58,9 +58,21 @@ function nearestPlayer(entity) {
   return nearest;
 }
 
-function emitTitanSound(dimensionId, location) {
+function playTitanSound(state) {
+  const player = world.getAllPlayers().find((candidate) => {
+    try { return candidate.id === state.targetId && candidate.isValid; } catch { return false; }
+  });
+  if (player) {
+    try {
+      player.playSound(TITAN_SOUND_ID, { volume: 1.0, pitch: 1.0 });
+      return;
+    } catch (error) {
+      console.warn(`[${MOD}] Titan player audio could not play; trying positional audio: ${error}`);
+    }
+  }
+
   try {
-    world.getDimension(dimensionId).playSound(TITAN_SOUND_ID, location, { volume: 1.0, pitch: 1.0 });
+    world.getDimension(state.dimensionId).playSound(TITAN_SOUND_ID, state.location, { volume: 1.0, pitch: 1.0 });
   } catch (error) {
     console.warn(`[${MOD}] Titan sound could not play: ${error}`);
   }
@@ -106,9 +118,9 @@ function despawnTitan(id, state) {
     try { state.location = copyLocation(titan.location); } catch { /* keep last known position */ }
   }
 
-  // Emit the cue at the Titan's last known world position even if its target has
-  // moved away, logged out, or is no longer nearby.
-  emitTitanSound(state.dimensionId, state.location);
+  // Play directly to the trigger player even if they ran far from Titan. If they
+  // are offline, fall back to the Titan's last known position for nearby players.
+  playTitanSound(state);
   try { titan?.remove(); } catch { /* it may already be gone */ }
   clearTitanState(id, state);
 }
@@ -162,9 +174,13 @@ function startTitan(player) {
   titans.set(titan.id, state);
   activeTitanByPlayer.set(player.id, titan.id);
 
-  emitTitanSound(dimension.id, state.location);
+  playTitanSound(state);
   try {
-    player.camera.addShake({ intensity: 0.14, duration: TITAN_LIFETIME_TICKS / TICKS_PER_SECOND, type: "positional" });
+    player.camera.addShake({
+      intensity: 0.22,
+      duration: TITAN_LIFETIME_TICKS / TICKS_PER_SECOND,
+      type: CameraShakeType.Positional,
+    });
   } catch (error) {
     console.warn(`[${MOD}] Titan spawned, but its camera shake could not start: ${error}`);
   }
@@ -192,6 +208,12 @@ function registerDecoy(entity) {
 function markDecoyTriggered(decoy, state) {
   state.titanTriggered = true;
   try { decoy.addTag(DECOY_TRIGGERED_TAG); } catch { /* the in-memory guard remains active */ }
+}
+
+function dismissDecoy(id, decoy, state) {
+  markDecoyTriggered(decoy, state);
+  decoys.delete(id);
+  try { decoy.remove(); } catch { /* it may already have despawned */ }
 }
 
 function handleEntitySpawn(event) {
@@ -240,7 +262,7 @@ function registerLoadedTitan(entity) {
     expiresAt,
   };
   if (expiresAt <= world.getAbsoluteTime()) {
-    emitTitanSound(state.dimensionId, state.location);
+    playTitanSound(state);
     try { entity.remove(); } catch { /* already removed */ }
     return;
   }
@@ -281,9 +303,9 @@ function updateDecoys() {
 
     if (!state.titanTriggered && closest && distanceSquared(decoy.location, closest.location) <= DECOY_RADIUS_SQUARED && now >= state.nextTitanTryAt) {
       if (activeTitanByPlayer.has(closest.id)) {
-        markDecoyTriggered(decoy, state);
+        dismissDecoy(id, decoy, state);
       } else if (startTitan(closest)) {
-        markDecoyTriggered(decoy, state);
+        dismissDecoy(id, decoy, state);
       } else {
         // A clear location may not be available on the first check; retry while
         // the player remains in range rather than losing this scare permanently.

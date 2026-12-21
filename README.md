@@ -60,6 +60,10 @@ The figure has an ordinary zombie-sized collision/navigation box even though its
 
 Separate pack files are available in `dist/` as `FirstWorld0_BP.mcpack` and `FirstWorld0_RP.mcpack` if combined import is not convenient.
 
+## GitHub packaging
+
+The **Package Minecraft Add-on** GitHub Actions workflow builds on pushes to any branch, pull requests, and manual runs. Each run uploads a validated `FirstWorld0.mcaddon` as the `FirstWorld0-mcaddon` artifact (kept for 30 days). Download it from the workflow run's **Artifacts** section in the repository's **Actions** tab. To build locally, run `python3 scripts/package_mcaddon.py`; it writes the combined file and individual `.mcpack` files to `dist/`.
+
 ## Source layout
 
 - `FirstWorld0_BP/`: scripts (`main.js`, `titan.js`, `web0.js`, `web0_layout.js`), behavior entities, dimension definition, and manifest.

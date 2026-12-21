@@ -1,0 +1,37 @@
+name: Package Minecraft Add-on
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-mcaddon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Build .mcaddon
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Package and validate behavior/resource packs
+        run: python scripts/package_mcaddon.py
+
+      - name: Upload combined add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: FirstWorld0-mcaddon
+          path: dist/FirstWorld0.mcaddon
+          if-no-files-found: error
+          retention-days: 30

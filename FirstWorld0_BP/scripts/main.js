@@ -300,10 +300,10 @@ function startEncounter(player) {
 
   try {
     player.addEffect("nausea", EVENT_NAUSEA_TICKS, { amplifier: 0, showParticles: false });
-    player.playSound("hollow.shepard", { volume: 0.85, pitch: 1.0 });
   } catch (error) {
-    console.warn(`[${MOD}] Watcher spawned, but the event effect/audio failed: ${error}`);
+    console.warn(`[${MOD}] Watcher spawned, but its nausea effect failed: ${error}`);
   }
+  playSoundForAllPlayers("hollow.shepard");
   return true;
 }
 
@@ -324,12 +324,41 @@ function endEncounter(id, state, reason) {
   if (reason) console.warn(`[${MOD}] Watcher ${id} ended: ${reason}`);
 }
 
-function stopHunterAudio(player) {
-  if (!player) return;
+function playSoundForAllPlayers(soundId) {
+  let listeners;
   try {
-    player.runCommand(`stopsound @s ${HUNTER_SOUND_ID}`);
+    listeners = world.getAllPlayers();
   } catch (error) {
-    console.warn(`[${MOD}] Could not stop hunter audio for ${player.name}: ${error}`);
+    console.warn(`[${MOD}] Could not get players to play ${soundId}: ${error}`);
+    return;
+  }
+
+  for (const listener of listeners) {
+    try {
+      if (listener.isValid) listener.playSound(soundId, { volume: 1.0, pitch: 1.0 });
+    } catch (error) {
+      console.warn(`[${MOD}] Could not play ${soundId} for a player: ${error}`);
+    }
+  }
+}
+
+function stopHunterAudio(fallbackPlayer) {
+  const listeners = new Map();
+  try {
+    for (const listener of world.getAllPlayers()) listeners.set(listener.id, listener);
+  } catch (error) {
+    console.warn(`[${MOD}] Could not enumerate players to stop hunter audio: ${error}`);
+  }
+  try {
+    if (fallbackPlayer) listeners.set(fallbackPlayer.id, fallbackPlayer);
+  } catch { /* fallback player is no longer available */ }
+
+  for (const listener of listeners.values()) {
+    try {
+      listener.runCommand(`stopsound @s ${HUNTER_SOUND_ID}`);
+    } catch (error) {
+      console.warn(`[${MOD}] Could not stop hunter audio for a player: ${error}`);
+    }
   }
 }
 
@@ -365,11 +394,7 @@ function startHunter(player) {
     if (hunters.get(hunter.id) === state) endHunter(hunter.id, state, "65-second timeout");
   }, HUNTER_LIFETIME_TICKS);
 
-  try {
-    player.playSound(HUNTER_SOUND_ID, { volume: 1.0, pitch: 1.0 });
-  } catch (error) {
-    console.warn(`[${MOD}] Hunter spawned, but its audio could not start: ${error}`);
-  }
+  playSoundForAllPlayers(HUNTER_SOUND_ID);
 }
 
 function updateHunters() {
@@ -404,7 +429,7 @@ function updateHunters() {
     // only by endHunter(), including timeout, death, or an external entity removal.
     if (state.audioAge >= HUNTER_AUDIO_REFRESH_TICKS) {
       state.audioAge = 0;
-      try { player.playSound(HUNTER_SOUND_ID, { volume: 1.0, pitch: 1.0 }); } catch { /* player audio unavailable */ }
+      playSoundForAllPlayers(HUNTER_SOUND_ID);
     }
   }
 }

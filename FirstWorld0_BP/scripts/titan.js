@@ -58,23 +58,21 @@ function nearestPlayer(entity) {
   return nearest;
 }
 
-function playTitanSound(state) {
-  const player = world.getAllPlayers().find((candidate) => {
-    try { return candidate.id === state.targetId && candidate.isValid; } catch { return false; }
-  });
-  if (player) {
-    try {
-      player.playSound(TITAN_SOUND_ID, { volume: 1.0, pitch: 1.0 });
-      return;
-    } catch (error) {
-      console.warn(`[${MOD}] Titan player audio could not play; trying positional audio: ${error}`);
-    }
+function playTitanSound() {
+  let listeners;
+  try {
+    listeners = world.getAllPlayers();
+  } catch (error) {
+    console.warn(`[${MOD}] Could not get players to play Titan audio: ${error}`);
+    return;
   }
 
-  try {
-    world.getDimension(state.dimensionId).playSound(TITAN_SOUND_ID, state.location, { volume: 1.0, pitch: 1.0 });
-  } catch (error) {
-    console.warn(`[${MOD}] Titan sound could not play: ${error}`);
+  for (const listener of listeners) {
+    try {
+      if (listener.isValid) listener.playSound(TITAN_SOUND_ID, { volume: 1.0, pitch: 1.0 });
+    } catch (error) {
+      console.warn(`[${MOD}] Titan audio could not play for a player: ${error}`);
+    }
   }
 }
 
@@ -118,9 +116,9 @@ function despawnTitan(id, state) {
     try { state.location = copyLocation(titan.location); } catch { /* keep last known position */ }
   }
 
-  // Play directly to the trigger player even if they ran far from Titan. If they
-  // are offline, fall back to the Titan's last known position for nearby players.
-  playTitanSound(state);
+  // Use non-positional player playback so every connected player hears Titan,
+  // regardless of distance or dimension.
+  playTitanSound();
   try { titan?.remove(); } catch { /* it may already be gone */ }
   clearTitanState(id, state);
 }
@@ -174,7 +172,7 @@ function startTitan(player) {
   titans.set(titan.id, state);
   activeTitanByPlayer.set(player.id, titan.id);
 
-  playTitanSound(state);
+  playTitanSound();
   try {
     player.camera.addShake({
       intensity: 0.22,
@@ -262,7 +260,7 @@ function registerLoadedTitan(entity) {
     expiresAt,
   };
   if (expiresAt <= world.getAbsoluteTime()) {
-    playTitanSound(state);
+    playTitanSound();
     try { entity.remove(); } catch { /* already removed */ }
     return;
   }

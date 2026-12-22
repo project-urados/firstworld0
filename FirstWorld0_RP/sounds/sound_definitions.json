@@ -6,7 +6,7 @@
       "sounds": [
         {
           "name": "sounds/hollow/shepard",
-          "volume": 0.85
+          "volume": 1.0
         }
       ]
     },

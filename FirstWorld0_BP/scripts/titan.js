@@ -116,9 +116,6 @@ function despawnTitan(id, state) {
     try { state.location = copyLocation(titan.location); } catch { /* keep last known position */ }
   }
 
-  // Use non-positional player playback so every connected player hears Titan,
-  // regardless of distance or dimension.
-  playTitanSound();
   try { titan?.remove(); } catch { /* it may already be gone */ }
   clearTitanState(id, state);
 }
@@ -260,7 +257,6 @@ function registerLoadedTitan(entity) {
     expiresAt,
   };
   if (expiresAt <= world.getAbsoluteTime()) {
-    playTitanSound();
     try { entity.remove(); } catch { /* already removed */ }
     return;
   }

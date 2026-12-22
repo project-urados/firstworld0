@@ -14,7 +14,6 @@ const EVENT_MAX_TICKS = 25 * 60 * TICKS_PER_SECOND;
 const EVENT_NAUSEA_TICKS = 25 * TICKS_PER_SECOND;
 const ENCOUNTER_TICKS = 2 * 60 * TICKS_PER_SECOND;
 const HUNTER_LIFETIME_TICKS = 65 * TICKS_PER_SECOND;
-const HUNTER_AUDIO_REFRESH_TICKS = 20 * TICKS_PER_SECOND;
 const HUNTER_LIGHT_THRESHOLD = 7;
 const HUNTER_LIGHT_RADIUS = 4;
 const TELEPORT_TICKS = 8 * TICKS_PER_SECOND;
@@ -383,7 +382,6 @@ function startHunter(player) {
     playerId: player.id,
     hunterId: hunter.id,
     age: 0,
-    audioAge: HUNTER_AUDIO_REFRESH_TICKS,
   };
   hunters.set(hunter.id, state);
 
@@ -400,7 +398,6 @@ function startHunter(player) {
 function updateHunters() {
   for (const [id, state] of hunters) {
     state.age += ENCOUNTER_UPDATE_TICKS;
-    state.audioAge += ENCOUNTER_UPDATE_TICKS;
 
     let hunter;
     let player;
@@ -425,12 +422,8 @@ function updateHunters() {
       continue;
     }
 
-    // The sound is deliberately refreshed while the hunter is alive. It is stopped
-    // only by endHunter(), including timeout, death, or an external entity removal.
-    if (state.audioAge >= HUNTER_AUDIO_REFRESH_TICKS) {
-      state.audioAge = 0;
-      playSoundForAllPlayers(HUNTER_SOUND_ID);
-    }
+    // Hunter audio is a single full-length event cue; do not restart it while the
+    // hunter is alive. endHunter() stops it on timeout, death, or removal.
   }
 }
 

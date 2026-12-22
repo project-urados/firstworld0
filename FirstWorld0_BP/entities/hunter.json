@@ -19,6 +19,10 @@
       "minecraft:attack": {
         "damage": 6
       },
+      "minecraft:follow_range": {
+        "value": 2048,
+        "max": 2048
+      },
       "minecraft:physics": {
         "has_gravity": true,
         "has_collision": true
@@ -26,9 +30,12 @@
       "minecraft:movement": {
         "value": 0.28
       },
+      "minecraft:jump.static": {
+        "jump_power": 0.65
+      },
       "minecraft:movement.basic": {},
       "minecraft:navigation.walk": {
-        "avoid_water": true,
+        "avoid_water": false,
         "avoid_damage_blocks": false,
         "can_open_doors": true,
         "can_jump": true,
@@ -52,7 +59,8 @@
         "priority": 2,
         "reselect_targets": true,
         "must_see": false,
-        "within_radius": 48,
+        "within_radius": 2048,
+        "set_persistent": true,
         "entity_types": [
           {
             "filters": {
@@ -60,13 +68,13 @@
               "subject": "other",
               "value": "player"
             },
-            "max_dist": 48
+            "max_dist": 2048
           }
         ]
       },
       "minecraft:behavior.melee_box_attack": {
         "priority": 3,
-        "speed_multiplier": 1.0,
+        "speed_multiplier": 1.25,
         "track_target": true,
         "horizontal_reach": 0.8,
         "cooldown_time": 1.0

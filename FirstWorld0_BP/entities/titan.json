@@ -37,7 +37,7 @@
         "max": 2048
       },
       "minecraft:movement": {
-        "value": 0.156
+        "value": 0.456
       },
       "minecraft:movement.basic": {},
       "minecraft:jump.static": {

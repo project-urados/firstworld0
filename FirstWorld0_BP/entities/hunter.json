@@ -19,6 +19,14 @@
       "minecraft:attack": {
         "damage": 6
       },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "fall",
+            "deals_damage": "no"
+          }
+        ]
+      },
       "minecraft:follow_range": {
         "value": 2048,
         "max": 2048
@@ -33,11 +41,16 @@
       "minecraft:jump.static": {
         "jump_power": 0.65
       },
+      "minecraft:can_climb": {},
       "minecraft:movement.basic": {},
-      "minecraft:navigation.walk": {
+      "minecraft:navigation.climb": {
         "avoid_water": false,
         "avoid_damage_blocks": false,
         "can_open_doors": true,
+        "can_break_doors": true,
+        "can_open_iron_doors": true,
+        "can_path_over_water": true,
+        "can_path_from_air": true,
         "can_jump": true,
         "using_door_annotation": true
       },
@@ -74,10 +87,15 @@
       },
       "minecraft:behavior.melee_box_attack": {
         "priority": 3,
-        "speed_multiplier": 1.25,
+        "speed_multiplier": 1.5,
         "track_target": true,
         "horizontal_reach": 0.8,
         "cooldown_time": 1.0
+      },
+      "minecraft:behavior.leap_at_target": {
+        "priority": 4,
+        "must_be_on_ground": true,
+        "yd": 0.8
       },
       "minecraft:behavior.random_stroll": {
         "priority": 6,

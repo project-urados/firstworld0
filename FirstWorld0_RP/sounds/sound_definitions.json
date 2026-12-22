@@ -6,7 +6,8 @@
       "sounds": [
         {
           "name": "sounds/hollow/shepard",
-          "volume": 1.0
+          "volume": 1.0,
+          "is3D": false
         }
       ]
     },
@@ -15,7 +16,8 @@
       "sounds": [
         {
           "name": "sounds/hollow/hunter",
-          "volume": 1.0
+          "volume": 1.0,
+          "is3D": false
         }
       ]
     },
@@ -25,7 +27,8 @@
         {
           "name": "sounds/hollow/titan",
           "volume": 1.0,
-          "stream": true
+          "stream": true,
+          "is3D": false
         }
       ]
     }
